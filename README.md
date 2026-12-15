@@ -1,5 +1,7 @@
 # Magnetosphere Music Visualizer (standalone)
 
+<img alt="screen shot" src="snapshot.png" width="320" />
+
 A standalone macOS app that runs Music.app's default ("Classic" / Magnetosphere)
 visualizer. It is not an approximation: the renderer drives **Apple's own
 shaders** — extracted from `Music.app/Contents/Resources/default.metallib` —
