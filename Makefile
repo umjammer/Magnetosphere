@@ -1,11 +1,15 @@
-APP      := build/MusicVisualizer.app
-BIN      := $(APP)/Contents/MacOS/MusicVisualizer
-SWIFTS   := Sources/AudioEngine.swift Sources/Sounds.swift Sources/POV.swift Sources/MagnetosphereModel.swift Sources/GravityControl.swift Sources/NebulaControl.swift Sources/ParticlePlacementControl.swift Sources/CloneRenderer.swift Sources/main.swift Sources/ShadersGenerated.swift
-SDK      := $(shell xcrun --sdk macosx --show-sdk-path)
+APP        := build/MusicVisualizer.app
+BIN        := $(APP)/Contents/MacOS/MusicVisualizer
+DYLIB      := build/libMusicVisualizer.dylib
+LIB_SWIFTS := Sources/AudioEngine.swift Sources/Sounds.swift Sources/POV.swift Sources/MagnetosphereModel.swift Sources/GravityControl.swift Sources/NebulaControl.swift Sources/ParticlePlacementControl.swift Sources/CloneRenderer.swift Sources/ShadersGenerated.swift
+SWIFTS     := $(LIB_SWIFTS) Sources/main.swift
+SDK        := $(shell xcrun --sdk macosx --show-sdk-path)
 
-.PHONY: all run snapshot clean
+.PHONY: all lib run snapshot clean
 
-all: $(APP)
+all: $(APP) $(DYLIB)
+
+lib: $(DYLIB)
 
 # Generate the embedded MSL source (single source of truth: Shaders/visualizer.metal).
 Sources/ShadersGenerated.swift: Shaders/visualizer.metal
@@ -40,6 +44,17 @@ $(APP): $(SWIFTS) Shaders/visualizer.metal Info.plist build/viz.metallib
 		$(SWIFTS) -o $(BIN)
 	codesign --force -s - $(APP)
 	@echo "built $(APP)"
+
+$(DYLIB): $(LIB_SWIFTS) Sources/VisualizerCAPI.swift include/MusicVisualizer.h
+	@mkdir -p build
+	xcrun swiftc -O -swift-version 5 -emit-library -module-name MusicVisualizer \
+		-module-cache-path /tmp/swiftmodcache -sdk $(SDK) \
+		-Xlinker -install_name -Xlinker @rpath/libMusicVisualizer.dylib \
+		-framework Cocoa -framework MetalKit -framework Metal \
+		-framework AVFoundation -framework CoreImage \
+		$(LIB_SWIFTS) Sources/VisualizerCAPI.swift -o $(DYLIB)
+	codesign --force -s - $(DYLIB)
+	@echo "built $(DYLIB)"
 
 run: all
 	open $(APP)
