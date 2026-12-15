@@ -41,8 +41,13 @@ private func makeBands(from ptr: UnsafePointer<Float>?, count: Int32) -> AudioEn
 
 @_cdecl("mv_create")
 public func mv_create() -> UnsafeMutableRawPointer? {
+    mv_create_with_assets(nil)
+}
+
+@_cdecl("mv_create_with_assets")
+public func mv_create_with_assets(_ assetDir: UnsafePointer<CChar>?) -> UnsafeMutableRawPointer? {
     guard let dev = MTLCreateSystemDefaultDevice(),
-          let renderer = Renderer(device: dev) else {
+          let renderer = Renderer(device: dev, assetDir: assetDir.map { String(cString: $0) }) else {
         return nil
     }
     let ctx = MVContext(renderer: renderer)

@@ -68,7 +68,7 @@ final class Renderer {
     var spriteVerts = [Float]()
     var ringVerts = [Float]()
 
-    init?(device: MTLDevice) {
+    init?(device: MTLDevice, assetDir: String? = nil) {
         self.device = device
         guard let q = device.makeCommandQueue() else { return nil }
         self.queue = q
@@ -123,7 +123,7 @@ final class Renderer {
             return nil
         }
 
-        let assetDir = resolveAssetDir()
+        let assetDir = Renderer.resolveAssetDir(assetDir)
         guard let n0 = loadPNGTexture(assetDir + "/Neb0.png"),
               let n1 = loadPNGTexture(assetDir + "/Neb1.png"),
               let n2 = loadPNGTexture(assetDir + "/Neb2.png"),
@@ -244,15 +244,32 @@ final class Renderer {
 
     // MARK: - Asset Loading
 
-    private func resolveAssetDir() -> String {
-        if let res = Bundle.main.resourcePath {
-            let p = res + "/Magnetosphere"
-            if FileManager.default.fileExists(atPath: p + "/Neb0.png") { return p }
+    /// Where the Magnetosphere PNGs are: the caller's choice, then `$MV_ASSET_DIR`, then the app
+    /// bundle, then next to the image this code was loaded from (the dylib in `build/` finds
+    /// `../Assets/Magnetosphere`, a deployed one a `Magnetosphere/` beside it), then the cwd.
+    static func resolveAssetDir(_ explicit: String? = nil) -> String {
+        var candidates: [String] = []
+        if let explicit, !explicit.isEmpty { candidates.append(explicit) }
+        if let env = ProcessInfo.processInfo.environment["MV_ASSET_DIR"], !env.isEmpty { candidates.append(env) }
+        if let res = Bundle.main.resourcePath { candidates.append(res + "/Magnetosphere") }
+        if let image = loadedImageDir() {
+            candidates.append(image + "/Magnetosphere")
+            candidates.append(image + "/../Assets/Magnetosphere")
+            candidates.append(image + "/../Resources/Magnetosphere")
         }
-        for p in ["Assets/Magnetosphere", "/Users/nsano/src/macos/visualizer/Assets/Magnetosphere"] {
-            if FileManager.default.fileExists(atPath: p + "/Neb0.png") { return p }
+        candidates.append(FileManager.default.currentDirectoryPath + "/Assets/Magnetosphere")
+        for p in candidates where FileManager.default.fileExists(atPath: p + "/Neb0.png") {
+            return (p as NSString).standardizingPath
         }
-        return "Assets/Magnetosphere"
+        NSLog("Renderer: Magnetosphere assets not found in \(candidates)")
+        return candidates.first ?? "Assets/Magnetosphere"
+    }
+
+    /// The directory of the executable or dylib that contains this code.
+    private static func loadedImageDir() -> String? {
+        var info = Dl_info()
+        guard dladdr(#dsohandle, &info) != 0, let fname = info.dli_fname else { return nil }
+        return (String(cString: fname) as NSString).deletingLastPathComponent
     }
 
     private func loadPNGTexture(_ path: String) -> MTLTexture? {

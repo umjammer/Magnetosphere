@@ -12,7 +12,14 @@ typedef void* MVHandle;
 
 /// Create a new visualizer instance using the default Metal device.
 /// Returns NULL if Metal or Magnetosphere assets cannot be initialized.
+/// Magnetosphere textures are looked up in $MV_ASSET_DIR, the app bundle's
+/// Resources/Magnetosphere, then beside the dylib (Magnetosphere/,
+/// ../Assets/Magnetosphere, ../Resources/Magnetosphere), then ./Assets/Magnetosphere.
 MVHandle mv_create(void);
+
+/// Same as mv_create, but looks in `assetDir` (the folder holding Neb0.png, ...)
+/// before the default places. NULL or "" means mv_create.
+MVHandle mv_create_with_assets(const char* assetDir);
 
 /// Destroy a visualizer instance and release its resources.
 void mv_destroy(MVHandle handle);
